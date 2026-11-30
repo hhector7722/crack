@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Link2, LockKeyhole, Pencil, Trash2, Share2, Sparkles, Pin, Save, X } from "lucide-react";
+import { Download, Loader2, Link2, LockKeyhole, Pencil, Trash2, Share2, Sparkles, Pin, Save, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { AppModal } from "@/components/app-modal";
@@ -147,6 +147,8 @@ function ItemDetailPanel({
   );
   const [priority, setPriority] = useState<Priority | undefined>(item.metadata.priority);
   const [mediaUrl, setMediaUrl] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadMessage, setDownloadMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [pinning, setPinning] = useState(false);
   const [loadingMedia, setLoadingMedia] = useState(false);
@@ -292,6 +294,31 @@ function ItemDetailPanel({
     }
   }
 
+  async function handleDownload() {
+    if (!item.file_url || downloading) return;
+    setDownloading(true);
+    setDownloadMessage("");
+    try {
+      const storedName = item.file_url.split("/").pop() || "archivo";
+      const extension = storedName.includes(".") ? storedName.slice(storedName.lastIndexOf(".")) : "";
+      const base = (item.title || storedName).replace(/[\\/:*?"<>|]/g, "_");
+      const filename = extension && !base.toLowerCase().endsWith(extension.toLowerCase()) ? base + extension : base;
+      const { data, error } = await createClient().storage.from("crack-files").createSignedUrl(item.file_url, 3600, { download: filename });
+      if (error || !data?.signedUrl) throw new Error("No se pudo preparar la descarga");
+      const anchor = document.createElement("a");
+      anchor.href = data.signedUrl;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setDownloadMessage("Descarga solicitada");
+    } catch {
+      setDownloadMessage("No se pudo iniciar la descarga");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   async function handleShare() {
     if (item.type === "audio" || item.type === "image" || item.type === "video") {
       const fileUrl = mediaUrl;
@@ -345,6 +372,12 @@ function ItemDetailPanel({
               className="flex h-8 w-7 items-center justify-center rounded-lg text-zinc-300 active:bg-zinc-700 disabled:opacity-50">
               <Pin className={cn("h-4 w-4", item.pinned && "fill-current")} />
             </button>
+            {item.file_url && (item.type === "image" || item.type === "video" || item.type === "file" || item.type === "audio") ? (
+              <button type="button" onClick={() => void handleDownload()} disabled={downloading} aria-label="Descargar" title="Descargar"
+                className="flex h-8 w-7 items-center justify-center rounded-lg text-zinc-300 active:bg-zinc-700 disabled:opacity-50">
+                {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              </button>
+            ) : null}
             <button type="button" onClick={() => void handleShare()} aria-label="Compartir" title="Compartir"
               className="flex h-8 w-7 items-center justify-center rounded-lg text-zinc-300 active:bg-zinc-700">
               <Share2 className="h-4 w-4" />
@@ -400,6 +433,8 @@ function ItemDetailPanel({
           </div>
         )}
       </div>
+
+      {downloadMessage ? <p role="status" className="mb-2 text-xs text-zinc-400">{downloadMessage}</p> : null}
 
       {!url && (classificationType || isUnclassified) ? (
         <div className="mb-4">

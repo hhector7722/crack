@@ -16,19 +16,18 @@ import { CompactItemTile } from "@/components/item-list-row";
 import { PinnedCarousel } from "@/components/pinned-carousel";
 import type { Item, SearchResultItem } from "@/lib/types";
 
-type LibraryFilter = "all" | "notes" | "links" | "media" | "audio" | "files" | "extra";
+type LibraryFilter = "notes" | "links" | "media" | "audio" | "files" | "extra";
 
 function isExtraItem(item: Item): boolean {
   return item.metadata?.extra === true;
 }
 
 const FILTERS: { id: LibraryFilter; label: string }[] = [
-  { id: "all", label: "Todo" },
-  { id: "notes", label: "Notas" },
-  { id: "links", label: "Enlaces" },
   { id: "media", label: "Fotos y vídeos" },
-  { id: "audio", label: "Audios" },
+  { id: "links", label: "Enlaces" },
+  { id: "notes", label: "Notas" },
   { id: "files", label: "Archivos" },
+  { id: "audio", label: "Audios" },
   { id: "extra", label: "Extra" },
 ];
 
@@ -56,7 +55,7 @@ function legacyFilter(pathname: string): LibraryFilter {
   if (pathname.startsWith("/media")) return "media";
   if (pathname.startsWith("/audio")) return "audio";
   if (pathname.startsWith("/files")) return "files";
-  return "all";
+  return "media";
 }
 
 function HomeView({
@@ -206,7 +205,7 @@ function LibraryView({
         }
         if (filter === "audio") return item.type === "audio";
         if (filter === "files") return item.type === "file";
-        return true;
+        return false;
       }),
     [filter, items, extraUnlocked]
   );

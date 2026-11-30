@@ -122,10 +122,16 @@ function ItemVisual({
     return (
       <div className="relative h-full w-full bg-black">
         <video
-          src={mediaUrl}
+          src={`${mediaUrl}#t=0.1`}
           muted
           playsInline
-          preload="metadata"
+          preload="auto"
+          onLoadedMetadata={(event) => {
+            const video = event.currentTarget;
+            if (Number.isFinite(video.duration) && video.duration > 0) {
+              video.currentTime = Math.min(0.1, video.duration / 2);
+            }
+          }}
           className="h-full w-full object-cover"
         />
         <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/15">
