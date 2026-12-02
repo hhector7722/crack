@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  LoaderCircle,
   Mic,
   Paperclip,
   Pin,
@@ -72,7 +73,7 @@ function seedBars(id: string, count: number) {
   });
 }
 
-function useMediaUrl(path: string | null) {
+function useMediaUrl(path: string | null, onError?: () => void) {
   const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -89,13 +90,16 @@ function useMediaUrl(path: string | null) {
         if (!cancelled) setUrl(signedUrl);
       })
       .catch(() => {
-        if (!cancelled) setUrl(null);
+        if (!cancelled) {
+          setUrl(null);
+          onError?.();
+        }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [path]);
+  }, [path, onError]);
 
   return url;
 }
@@ -127,14 +131,20 @@ function signPreview(path: string): Promise<string | null> {
 
 // If a server decoder cannot read this format, let the device make the small
 // poster once. Only a visible tile whose thumbnail request failed reaches here.
-function DevicePreview({ path, video }: { path: string; video: boolean }) {
-  const source = useMediaUrl(path);
+function DevicePreview({ path, video, onReady, onError }: {
+  path: string;
+  video: boolean;
+  onReady: () => void;
+  onError: () => void;
+}) {
+  const source = useMediaUrl(path, onError);
   const [poster, setPoster] = useState<string | null>(null);
   function saveFrame(media: HTMLImageElement | HTMLVideoElement) {
     const [width, height] = media instanceof HTMLVideoElement
       ? [media.videoWidth, media.videoHeight] : [media.naturalWidth, media.naturalHeight];
     const side = Math.min(width, height);
     if (!side) return;
+    onReady();
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 160;
     const ctx = canvas.getContext("2d");
@@ -151,16 +161,18 @@ function DevicePreview({ path, video }: { path: string; video: boolean }) {
   useEffect(() => () => { if (poster) URL.revokeObjectURL(poster); }, [poster]);
   if (!source) return null;
   if (video && !poster) return <video src={source + "#t=0.1"} crossOrigin="anonymous" muted playsInline
-    preload="metadata" onLoadedData={e => saveFrame(e.currentTarget)} onSeeked={e => saveFrame(e.currentTarget)}
+    preload="metadata" onError={onError} onLoadedData={e => saveFrame(e.currentTarget)} onSeeked={e => saveFrame(e.currentTarget)}
     className="h-full w-full object-cover" />;
   // eslint-disable-next-line @next/next/no-img-element
   return <img src={poster || source} crossOrigin="anonymous" alt="" className="h-full w-full object-cover"
-    onLoad={poster ? undefined : e => saveFrame(e.currentTarget)} />;
+    onError={onError} onLoad={poster ? onReady : e => saveFrame(e.currentTarget)} />;
 }
 
 function MediaThumbnail({ item }: { item: Item }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const showError = useCallback(() => setStatus("error"), []);
   const video = item.type === "video";
   const route = `/api/thumbnail/${item.id}?v=${encodeURIComponent(item.file_url ?? "")}`;
   useEffect(() => {
@@ -175,22 +187,38 @@ function MediaThumbnail({ item }: { item: Item }) {
     return () => { active = false; };
   }, [item.file_url, item.metadata?.extra, route]);
   return (
-    <div className="relative h-full w-full">
-      {url && !failed ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" loading="lazy" decoding="async"
-          onError={() => { if (url !== route) setUrl(route); else setFailed(true); }}
-          className="h-full w-full object-cover" />
-      ) : failed && item.file_url && !item.metadata?.extra ? (
-        <DevicePreview path={item.file_url} video={video} />
-      ) : (
-        <div className="absolute inset-0 flex items-center justify-center bg-zinc-900 text-zinc-500">
-          {!video && <Paperclip className="h-4 w-4" />}
-        </div>
+    <div className="relative h-full w-full bg-zinc-900" aria-busy={status === "loading"}>
+      <div className={cn(
+        "absolute inset-0 transition-opacity duration-150 ease-out motion-reduce:transition-none",
+        status === "ready" ? "opacity-100" : "opacity-0"
+      )}>
+        {url && !failed ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={url} alt="" loading="lazy" decoding="async"
+            onLoad={() => setStatus("ready")}
+            onError={() => {
+              if (url !== route) setUrl(route);
+              else {
+                setFailed(true);
+                if (item.metadata?.extra || !item.file_url) showError();
+              }
+            }}
+            className="h-full w-full object-cover" />
+        ) : failed && item.file_url && !item.metadata?.extra ? (
+          <DevicePreview path={item.file_url} video={video}
+            onReady={() => setStatus("ready")} onError={showError} />
+        ) : null}
+        {video && <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/15">
+          <Play className="h-5 w-5 fill-white text-white drop-shadow" />
+        </span>}
+      </div>
+      {status !== "ready" && (
+        <span className="pointer-events-none absolute inset-0 grid place-items-center text-zinc-400">
+          {status === "loading" ? (
+            <LoaderCircle aria-hidden className="h-4 w-4 motion-safe:animate-spin" />
+          ) : video ? <Play aria-hidden className="h-4 w-4" /> : <Paperclip aria-hidden className="h-4 w-4" />}
+        </span>
       )}
-      {video && <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/15">
-        <Play className="h-5 w-5 fill-white text-white drop-shadow" />
-      </span>}
     </div>
   );
 }
