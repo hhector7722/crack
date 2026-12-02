@@ -14,6 +14,8 @@ const withPWA = withPWAInit({
 
 const nextConfig: NextConfig = {
   turbopack: {},
+  serverExternalPackages: ["ffmpeg-static", "sharp"],
+  outputFileTracingIncludes: { "/api/thumbnail/*": ["./node_modules/ffmpeg-static/ffmpeg"] },
 };
 
 export default withPWA(nextConfig);

@@ -54,6 +54,11 @@ export async function createItem(
     throw new Error(`Error creando item: ${error.message}`);
   }
 
+  // Prepara la galería mientras el usuario continúa después de guardar.
+  if (typeof window !== "undefined" && data.file_url && ["image", "video"].includes(data.type)) {
+    void fetch(`/api/thumbnail/${data.id}?v=${encodeURIComponent(data.file_url)}`)
+      .catch(() => { /* La galería reintentará la generación al mostrar el elemento. */ });
+  }
   return data as Item;
 }
 

@@ -100,7 +100,7 @@ function HomeView({
           Recientes
         </h2>
         {recent.length ? (
-          <div className="grid grid-cols-3 items-start gap-2.5">
+          <div className="grid grid-cols-4 items-start gap-1.5 sm:grid-cols-7">
             {recent.map((item) => (
               <CompactItemTile
                 key={item.id}
@@ -281,7 +281,7 @@ function LibraryView({
       </AppModal>
 
       {filtered.length ? (
-        <div className="grid grid-cols-3 items-start gap-2.5">
+        <div className="grid grid-cols-4 items-start gap-1.5 sm:grid-cols-7">
           {filtered.map((item) => (
             <CompactItemTile
               key={item.id}

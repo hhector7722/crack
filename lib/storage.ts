@@ -40,11 +40,15 @@ export async function getSignedUrl(
   return data.signedUrl;
 }
 
+export function thumbnailPath(path: string) {
+  return path + ".thumb-160.webp";
+}
+
 export async function deleteFile(
   supabase: SupabaseClient,
   path: string
 ): Promise<void> {
-  const { error } = await supabase.storage.from(BUCKET).remove([path]);
+  const { error } = await supabase.storage.from(BUCKET).remove([path, thumbnailPath(path)]);
   if (error) {
     throw new Error(`Error eliminando archivo: ${error.message}`);
   }

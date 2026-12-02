@@ -282,8 +282,7 @@ export function PinnedCarousel({
       aria-label="Fijados. Mantén pulsado y arrastra para cambiar el orden."
     >
       <div
-        className="grid w-max grid-flow-col grid-rows-2 gap-2.5"
-        style={{ gridAutoColumns: "calc((100cqw - 1.25rem) / 3)" }}
+        className="grid w-max grid-flow-col grid-rows-2 gap-1.5 auto-cols-[calc((100cqw_-_1.125rem)/4)] sm:auto-cols-[calc((100cqw_-_2.25rem)/7)]"
       >
         {order.map((id) => {
           const item = byId.get(id);

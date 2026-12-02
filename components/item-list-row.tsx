@@ -72,11 +72,11 @@ function seedBars(id: string, count: number) {
   });
 }
 
-function useMediaUrl(item: Item) {
+function useMediaUrl(path: string | null) {
   const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!item.file_url) {
+    if (!path) {
       setUrl(null);
       return;
     }
@@ -84,7 +84,7 @@ function useMediaUrl(item: Item) {
     let cancelled = false;
     const supabase = createClient();
 
-    void getSignedUrl(supabase, item.file_url)
+    void getSignedUrl(supabase, path)
       .then((signedUrl) => {
         if (!cancelled) setUrl(signedUrl);
       })
@@ -95,50 +95,37 @@ function useMediaUrl(item: Item) {
     return () => {
       cancelled = true;
     };
-  }, [item.file_url]);
+  }, [path]);
 
   return url;
 }
 
-function ItemVisual({
-  item,
-  mediaUrl,
-}: {
-  item: Item;
-  mediaUrl: string | null;
-}) {
+function MediaThumbnail({ item }: { item: Item }) {
+  const [failed, setFailed] = useState(false);
+  const fallback = useMediaUrl(failed ? item.file_url : null);
+  const video = item.type === "video";
+  return (
+    <div className="relative h-full w-full">
+      {failed && video && fallback ? (
+        <video src={fallback + "#t=0.1"} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={failed ? fallback ?? undefined : `/api/thumbnail/${item.id}?v=${encodeURIComponent(item.file_url ?? "")}`}
+          alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-full w-full object-cover" />
+      )}
+      {video && <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/15">
+        <Play className="h-5 w-5 fill-white text-white drop-shadow" />
+      </span>}
+    </div>
+  );
+}
+
+function ItemVisual({ item }: { item: Item }) {
   const linkUrl = getNoteUrl(item);
   const summary = getSummary(item);
   const bars = useMemo(() => seedBars(item.id, 18), [item.id]);
-
-  if (item.type === "image" && mediaUrl) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={mediaUrl} alt="" className="h-full w-full object-cover" />
-    );
-  }
-
-  if (item.type === "video" && mediaUrl) {
-    return (
-      <div className="relative h-full w-full bg-black">
-        <video
-          src={`${mediaUrl}#t=0.1`}
-          muted
-          playsInline
-          preload="auto"
-          onLoadedMetadata={(event) => {
-            const video = event.currentTarget;
-            if (Number.isFinite(video.duration) && video.duration > 0) {
-              video.currentTime = Math.min(0.1, video.duration / 2);
-            }
-          }}
-          className="h-full w-full object-cover"
-        />
-        <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/15">
-          <Play className="h-5 w-5 fill-white text-white drop-shadow" />
-        </span>
-      </div>
-    );
+  if ((item.type === "image" || item.type === "video") && item.file_url) {
+    return <MediaThumbnail key={item.file_url} item={item} />;
   }
 
   if (linkUrl) {
@@ -197,7 +184,6 @@ export function CompactItemTile({
   onOpen: () => void;
   gridMode?: boolean;
 }) {
-  const mediaUrl = useMediaUrl(item);
   return (
     <button
       type="button"
@@ -212,7 +198,7 @@ export function CompactItemTile({
         "relative w-full overflow-hidden bg-zinc-900",
         "aspect-square"
       )}>
-        <ItemVisual item={item} mediaUrl={mediaUrl} />
+        <ItemVisual item={item} />
       </div>
     </button>
   );
@@ -225,7 +211,6 @@ export function PinnedItemTile({
   item: Item;
   onOpen: () => void;
 }) {
-  const mediaUrl = useMediaUrl(item);
   return (
     <button
       type="button"
@@ -234,7 +219,7 @@ export function PinnedItemTile({
       title="Mantén pulsado para cambiar el orden"
       className="crack-premium-card block aspect-square w-full min-w-0 overflow-hidden rounded-[15px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400"
     >
-      <ItemVisual item={item} mediaUrl={mediaUrl} />
+      <ItemVisual item={item} />
     </button>
   );
 }
@@ -248,7 +233,7 @@ export function ItemListRow({
   onOpen: () => void;
   compact?: boolean;
 }) {
-  const mediaUrl = useMediaUrl(item);
+  const mediaUrl = useMediaUrl(!compact && item.type === "audio" ? item.file_url : null);
   const title = getDisplayTitle(item);
   const isLink = Boolean(getNoteUrl(item));
   const summary = isLink ? "" : getSummary(item);
@@ -275,7 +260,7 @@ export function ItemListRow({
           compact ? "h-[3.25rem] w-[3.25rem]" : isLink ? "h-20 w-20" : "h-16 w-16"
         )}
       >
-        <ItemVisual item={item} mediaUrl={mediaUrl} />
+        <ItemVisual item={item} />
       </div>
 
       <div className="min-w-0 flex-1">
