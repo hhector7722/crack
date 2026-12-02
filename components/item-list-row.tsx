@@ -10,7 +10,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { LinkCover } from "@/components/link-cover";
 import { parseXPostUrl } from "@/lib/link-preview";
-import { getSignedUrl } from "@/lib/storage";
+import { getSignedUrl, thumbnailPath } from "@/lib/storage";
 import {
   cn,
   decodeHtmlEntities,
@@ -100,18 +100,58 @@ function useMediaUrl(path: string | null) {
   return url;
 }
 
+// Coalesce simultaneous gallery mounts into one Storage signing request.
+type PendingPreview = { path: string; resolve: (url: string | null) => void };
+let pendingPreviews: PendingPreview[] = [];
+let previewTimer: ReturnType<typeof setTimeout> | undefined;
+function signPreview(path: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    pendingPreviews.push({ path, resolve });
+    if (previewTimer !== undefined) return;
+    previewTimer = setTimeout(async () => {
+      previewTimer = undefined;
+      const batch = pendingPreviews;
+      pendingPreviews = [];
+      const paths = [...new Set(batch.map((entry) => entry.path))];
+      try {
+        const { data } = await createClient().storage.from("crack-files")
+          .createSignedUrls(paths, 3600);
+        const urls = new Map((data ?? []).map((entry) => [entry.path, entry.signedUrl]));
+        batch.forEach((entry) => entry.resolve(urls.get(entry.path) || null));
+      } catch {
+        batch.forEach((entry) => entry.resolve(null));
+      }
+    }, 20);
+  });
+}
+
 function MediaThumbnail({ item }: { item: Item }) {
+  const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const fallback = useMediaUrl(failed ? item.file_url : null);
   const video = item.type === "video";
+  const route = `/api/thumbnail/${item.id}?v=${encodeURIComponent(item.file_url ?? "")}`;
+  useEffect(() => {
+    let active = true;
+    if (!item.file_url || item.metadata?.extra) {
+      setUrl(route);
+    } else {
+      void signPreview(thumbnailPath(item.file_url)).then((signed) => {
+        if (active) setUrl(signed || route);
+      });
+    }
+    return () => { active = false; };
+  }, [item.file_url, item.metadata?.extra, route]);
   return (
     <div className="relative h-full w-full">
-      {failed && video && fallback ? (
-        <video src={fallback + "#t=0.1"} muted playsInline preload="metadata" className="h-full w-full object-cover" />
-      ) : (
+      {url && !failed ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={failed ? fallback ?? undefined : `/api/thumbnail/${item.id}?v=${encodeURIComponent(item.file_url ?? "")}`}
-          alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-full w-full object-cover" />
+        <img src={url} alt="" loading="lazy" decoding="async"
+          onError={() => { if (url !== route) setUrl(route); else setFailed(true); }}
+          className="h-full w-full object-cover" />
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center bg-zinc-900 text-zinc-500">
+          {!video && <Paperclip className="h-4 w-4" />}
+        </div>
       )}
       {video && <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/15">
         <Play className="h-5 w-5 fill-white text-white drop-shadow" />
