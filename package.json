@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/backfill-thumbnails.mjs",
     "start": "next start",
     "lint": "eslint",
     "generate:icons": "node scripts/generate-icons.js",

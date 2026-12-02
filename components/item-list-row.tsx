@@ -125,6 +125,39 @@ function signPreview(path: string): Promise<string | null> {
   });
 }
 
+// If a server decoder cannot read this format, let the device make the small
+// poster once. Only a visible tile whose thumbnail request failed reaches here.
+function DevicePreview({ path, video }: { path: string; video: boolean }) {
+  const source = useMediaUrl(path);
+  const [poster, setPoster] = useState<string | null>(null);
+  function saveFrame(media: HTMLImageElement | HTMLVideoElement) {
+    const [width, height] = media instanceof HTMLVideoElement
+      ? [media.videoWidth, media.videoHeight] : [media.naturalWidth, media.naturalHeight];
+    const side = Math.min(width, height);
+    if (!side) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 160;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(media, (width-side)/2, (height-side)/2, side, side, 0, 0, 160, 160);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      setPoster(URL.createObjectURL(blob));
+      if (blob.type === "image/webp") {
+        void createClient().storage.from("crack-files").upload(thumbnailPath(path), blob, { contentType: blob.type });
+      }
+    }, "image/webp", 0.55);
+  }
+  useEffect(() => () => { if (poster) URL.revokeObjectURL(poster); }, [poster]);
+  if (!source) return null;
+  if (video && !poster) return <video src={source + "#t=0.1"} crossOrigin="anonymous" muted playsInline
+    preload="metadata" onLoadedData={e => saveFrame(e.currentTarget)} onSeeked={e => saveFrame(e.currentTarget)}
+    className="h-full w-full object-cover" />;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={poster || source} crossOrigin="anonymous" alt="" className="h-full w-full object-cover"
+    onLoad={poster ? undefined : e => saveFrame(e.currentTarget)} />;
+}
+
 function MediaThumbnail({ item }: { item: Item }) {
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -148,6 +181,8 @@ function MediaThumbnail({ item }: { item: Item }) {
         <img src={url} alt="" loading="lazy" decoding="async"
           onError={() => { if (url !== route) setUrl(route); else setFailed(true); }}
           className="h-full w-full object-cover" />
+      ) : failed && item.file_url && !item.metadata?.extra ? (
+        <DevicePreview path={item.file_url} video={video} />
       ) : (
         <div className="absolute inset-0 flex items-center justify-center bg-zinc-900 text-zinc-500">
           {!video && <Paperclip className="h-4 w-4" />}
