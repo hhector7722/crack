@@ -21,6 +21,7 @@ import {
 import type { Item, ClassificationType, Priority } from "@/lib/types";
 import { CarouselSwipeDots, useCarouselSlide } from "@/lib/ui/use-carousel-slide";
 import { PdfDocumentViewer } from "@/components/pdf-document-viewer";
+import { ImageViewer } from "@/components/image-viewer";
 
 interface ItemDetailProps {
   item: Item;
@@ -99,7 +100,7 @@ export function ItemDetail({
     <AppModal
       open={open}
       onOpenChange={onOpenChange}
-      size={getNoteUrl(currentItem) ? "wide" : "fixed"}
+      size={getNoteUrl(currentItem) ? "wide" : currentItem.type === "image" ? "fullscreen" : "fixed"}
       className={getNoteUrl(currentItem) ? "h-[min(78dvh,680px)]" : undefined}
       onSwipeLeft={canSwipe && !panelSlide ? () => startSlide(1) : undefined}
       onSwipeRight={canSwipe && !panelSlide ? () => startSlide(-1) : undefined}
@@ -122,6 +123,7 @@ export function ItemDetail({
         <ItemDetailPanel
           key={currentItem.id}
           item={currentItem}
+          onImageSwipe={canSwipe && !panelSlide ? startSlide : undefined}
           open={open}
           onOpenChange={onOpenChange}
           onUpdated={onUpdated}
@@ -138,7 +140,8 @@ function ItemDetailPanel({
   onOpenChange,
   onUpdated,
   onDeleted,
-}: Omit<ItemDetailProps, "carouselItems" | "onOpened">) {
+  onImageSwipe,
+}: Omit<ItemDetailProps, "carouselItems" | "onOpened"> & { onImageSwipe?: (offset: 1 | -1) => void }) {
   const [title, setTitle] = useState(item.title ?? "");
   const [content, setContent] = useState(item.content ?? "");
   const [tags, setTags] = useState(item.metadata.tags?.join(", ") ?? "");
@@ -432,6 +435,12 @@ function ItemDetailPanel({
             </button>
           </div>
         )}
+        {item.type === "image" && !url ? (
+          <button type="button" onClick={() => onOpenChange(false)} aria-label="Cerrar imagen" title="Cerrar imagen"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-100 active:bg-zinc-700">
+            <X className="h-5 w-5" />
+          </button>
+        ) : null}
       </div>
 
       {downloadMessage ? <p role="status" className="mb-2 text-xs text-zinc-400">{downloadMessage}</p> : null}
@@ -505,12 +514,7 @@ function ItemDetailPanel({
               {loadingMedia ? (
                 <p className="text-sm text-zinc-500">Cargando imagen...</p>
               ) : mediaUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={mediaUrl}
-                  alt={item.title || "Imagen"}
-                  className="max-h-full max-w-full rounded-lg object-contain"
-                />
+                <ImageViewer key={mediaUrl} src={mediaUrl} alt={item.title || "Imagen"} onSwipe={onImageSwipe} />
               ) : (
                 <p className="text-sm text-red-400">No se pudo cargar la imagen</p>
               )}
@@ -627,12 +631,7 @@ function ItemDetailPanel({
               {loadingMedia ? (
                 <p className="text-sm text-zinc-500">Cargando imagen...</p>
               ) : mediaUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={mediaUrl}
-                  alt={title}
-                  className="max-h-full max-w-full rounded-lg object-contain"
-                />
+                <ImageViewer key={mediaUrl} src={mediaUrl} alt={title || "Imagen"} />
               ) : (
                 <p className="text-sm text-red-400">No se pudo cargar la imagen</p>
               )}

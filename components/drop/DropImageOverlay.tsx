@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Loader2, X } from "lucide-react";
 import type { DropImageViewerState } from "@/lib/drop/types";
 import { downloadSignedFile, useSignedUrl } from "@/lib/drop/signed-url-cache";
-import { cn } from "@/lib/utils";
+import { ImageViewer } from "@/components/image-viewer";
 
 export function DropImageOverlay({
   viewer,
@@ -65,15 +65,15 @@ export function DropImageOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4"
-      onClick={onClose}
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black pt-[calc(max(1rem,env(safe-area-inset-top))+3rem)] pb-[env(safe-area-inset-bottom)]"
+      data-block-tab-swipe
     >
       <button
         type="button"
         onClick={() => void handleDownload()}
         disabled={!url || downloading}
         aria-label="Guardar imagen"
-        className="absolute left-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 disabled:opacity-50"
+        className="absolute left-4 top-[max(1rem,env(safe-area-inset-top))] z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70 disabled:opacity-50"
       >
         {downloading ? (
           <Loader2 className="h-5 w-5 animate-spin" />
@@ -86,13 +86,13 @@ export function DropImageOverlay({
         type="button"
         onClick={onClose}
         aria-label="Cerrar"
-        className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70"
+        className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] z-10 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70"
       >
         <X className="h-5 w-5" />
       </button>
 
       {hasMultiple ? (
-        <p className="pointer-events-none absolute top-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-xs text-zinc-300">
+        <p className="pointer-events-none absolute top-[max(1rem,env(safe-area-inset-top))] left-1/2 z-10 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-xs text-zinc-300">
           {index + 1} / {paths.length}
         </p>
       ) : null}
@@ -126,16 +126,11 @@ export function DropImageOverlay({
       ) : null}
 
       {url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <ImageViewer
           key={path}
           src={url}
           alt={`Drop imagen ${index + 1} de ${paths.length}`}
-          className={cn(
-            "max-h-full max-w-full rounded-lg object-contain transition-opacity duration-150",
-            hasMultiple ? "px-14" : ""
-          )}
-          onClick={(e) => e.stopPropagation()}
+          onSwipe={(offset) => offset === 1 ? goNext() : goPrev()}
         />
       ) : (
         <Loader2 className="h-8 w-8 animate-spin text-zinc-400" />
