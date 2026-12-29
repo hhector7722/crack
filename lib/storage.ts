@@ -1,6 +1,52 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getSupabasePublicConfig } from "./env";
 
 const BUCKET = "crack-files";
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+const RESUMABLE_CHUNK_BYTES = 6 * 1024 * 1024;
+
+async function uploadResumable(
+  supabase: SupabaseClient,
+  userId: string,
+  path: string,
+  file: File | Blob,
+): Promise<void> {
+  const config = getSupabasePublicConfig();
+  if (!config.ok) throw new Error(config.error);
+  const endpoint = new URL(config.url);
+  endpoint.hostname = endpoint.hostname.replace(/\.supabase\.co$/, ".storage.supabase.co");
+  endpoint.pathname = "/storage/v1/upload/resumable";
+  endpoint.search = "";
+  endpoint.hash = "";
+
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (error || !session || session.user.id !== userId) {
+    throw new Error("No autenticado. Vuelve a iniciar sesión.");
+  }
+
+  const { Upload } = await import("tus-js-client");
+  await new Promise<void>((resolve, reject) => {
+    const upload = new Upload(file, {
+      endpoint: endpoint.toString(),
+      headers: { authorization: `Bearer ${session.access_token}`, apikey: config.anonKey },
+      metadata: {
+        bucketName: BUCKET,
+        objectName: path,
+        contentType: file.type || "application/octet-stream",
+        cacheControl: "3600",
+      },
+      chunkSize: RESUMABLE_CHUNK_BYTES,
+      uploadDataDuringCreation: true,
+      // Preserve UUID-based non-overwriting uploads. Resume interrupted chunks
+      // automatically within this transfer; don't reuse an unrelated upload URL.
+      storeFingerprintForResuming: false,
+      retryDelays: [0, 3000, 5000, 10000, 20000],
+      onError: (cause) => reject(new Error(`Error subiendo archivo: ${cause.message}`)),
+      onSuccess: () => resolve(),
+    });
+    upload.start();
+  });
+}
 
 export async function uploadFile(
   supabase: SupabaseClient,
@@ -9,8 +55,17 @@ export async function uploadFile(
   file: File | Blob,
   extension: string
 ): Promise<string> {
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error("Archivo demasiado grande. El máximo es de 50 MB por archivo.");
+  }
+
   const fileName = `${crypto.randomUUID()}.${extension}`;
   const path = `${userId}/${folder}/${fileName}`;
+
+  if (typeof window !== "undefined" && file.size > RESUMABLE_CHUNK_BYTES) {
+    await uploadResumable(supabase, userId, path, file);
+    return path;
+  }
 
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
     upsert: false,
