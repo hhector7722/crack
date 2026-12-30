@@ -54,15 +54,58 @@
   }
 
   .tm-app-main--internal-scroll {
-    max-width: 960px;
-    margin-left: auto;
-    margin-right: auto;
+    max-width: none;
+    margin-inline: 0;
   }
 
-  .content-list {
-    max-width: 720px;
-    margin-left: auto;
-    margin-right: auto;
+  .tm-app-main--internal-scroll .content-list {
+    max-width: none;
+    margin-inline: 0;
+  }
+
+  /* Home and Library: use the whole desktop viewport, not a mobile-sized column.
+     Keep the existing square previews and pinned carousel interactions. */
+  .tm-app-main--internal-scroll .min-h-full > .max-w-3xl {
+    --crack-desktop-columns: 6;
+    --crack-desktop-gap: 0.875rem;
+    max-width: none;
+    padding-inline: clamp(1rem, 1.6vw, 2rem);
+    padding-block: 1.25rem;
+  }
+
+  .tm-app-main--internal-scroll .min-h-full > .max-w-3xl .crack-section-label {
+    font-size: 0.875rem;
+    margin-bottom: 0.875rem;
+  }
+
+  .tm-app-main--internal-scroll .min-h-full > .max-w-3xl .grid.items-start {
+    grid-template-columns: repeat(var(--crack-desktop-columns), minmax(0, 1fr));
+    gap: var(--crack-desktop-gap);
+  }
+
+  .tm-app-main--internal-scroll .min-h-full > .max-w-3xl .grid.grid-flow-col.grid-rows-2 {
+    grid-auto-columns: calc((100cqw - (var(--crack-desktop-columns) - 1) * var(--crack-desktop-gap)) / var(--crack-desktop-columns));
+    gap: var(--crack-desktop-gap);
+  }
+
+  .tm-app-main--internal-scroll .min-h-full > .max-w-3xl .crack-premium-filter {
+    min-height: 2.75rem;
+    font-size: 0.9375rem;
+  }
+
+  .tm-app-main--internal-scroll .min-h-full > .max-w-3xl .crack-premium-card .bg-zinc-100 > .bg-zinc-100 > span {
+    font-size: clamp(0.75rem, 0.9vw, 1rem);
+    line-height: 1.25;
+  }
+
+  .tm-app-main--internal-scroll .min-h-full > .max-w-3xl .crack-premium-card .bg-zinc-100 > .bg-zinc-100 > p {
+    font-size: clamp(0.625rem, 0.8vw, 0.875rem);
+    line-height: 1.35;
+  }
+
+  .tm-app-main--internal-scroll .min-h-full > .max-w-3xl .crack-premium-card .flex-col > svg {
+    width: 1.5rem;
+    height: 1.5rem;
   }
 
   .content-row {
@@ -76,6 +119,25 @@
 
   header h1 {
     font-size: 1.25rem;
+  }
+}
+
+@media (min-width: 1440px) {
+  .tm-app-main--internal-scroll .min-h-full > .max-w-3xl {
+    --crack-desktop-columns: 7;
+  }
+}
+
+@media (min-width: 1920px) {
+  .tm-app-main--internal-scroll .min-h-full > .max-w-3xl {
+    --crack-desktop-columns: 8;
+    --crack-desktop-gap: 1rem;
+  }
+}
+
+@media (min-width: 2560px) {
+  .tm-app-main--internal-scroll .min-h-full > .max-w-3xl {
+    --crack-desktop-columns: 10;
   }
 }
 
