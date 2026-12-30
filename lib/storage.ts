@@ -2,7 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabasePublicConfig } from "./env";
 
 const BUCKET = "crack-files";
-export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+// 50 GiB per browser upload; independent of the project's total storage quota.
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024 * 1024;
 const RESUMABLE_CHUNK_BYTES = 6 * 1024 * 1024;
 
 async function uploadResumable(
@@ -29,6 +30,15 @@ async function uploadResumable(
     const upload = new Upload(file, {
       endpoint: endpoint.toString(),
       headers: { authorization: `Bearer ${session.access_token}`, apikey: config.anonKey },
+      // Long videos can outlive a JWT. Ask Supabase for the current session on
+      // every request, including retries, instead of reusing an expired token.
+      onBeforeRequest: async (request) => {
+        const { data: { session: current }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !current || current.user.id !== userId) {
+          throw new Error("No autenticado. Vuelve a iniciar sesión.");
+        }
+        request.setHeader("Authorization", `Bearer ${current.access_token}`);
+      },
       metadata: {
         bucketName: BUCKET,
         objectName: path,
@@ -56,7 +66,7 @@ export async function uploadFile(
   extension: string
 ): Promise<string> {
   if (file.size > MAX_UPLOAD_BYTES) {
-    throw new Error("Archivo demasiado grande. El máximo es de 50 MB por archivo.");
+    throw new Error("Archivo demasiado grande. El máximo es de 50 GB por archivo (50 GiB).");
   }
 
   const fileName = `${crypto.randomUUID()}.${extension}`;
